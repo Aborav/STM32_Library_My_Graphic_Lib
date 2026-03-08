@@ -1,29 +1,40 @@
 #ifndef __MGL_H__
 #define __MGL_H__
 
+/*
+ NOT MINE, BUT MINE GRAPHIC LIB
+ -library consistc of 5 or more libraries for Adruino, AVR, STM32
 
-/*////////////////////////////////////////////////////////////////
-NOT MINE, BUT MINE GRAPHIC LIB
--library consistc of 5 or more libraries for Adruino, AVR, STM32
--main purpose of the library is low flash usage 
+ WHY THIS LIB IS SO STRANGE:
+ -main purpose of the library is low flash usage
+ -the library can be connected to different color displays by means of drivers
+ -function pointers save flash
+ -two implementation of circle: one eats 1000 kB
 
--MGL_PrintIntL - remove old numbers at a screen
--need to check whether adding font into buf (memcpy) better or not
-*/////////////////////////////////////////////////////////////////
 
-//Inlcudes
+ TO DO:
+ -writing functions: add returning of last X occupied axis
+ -change the bar graph way of working. Y instead of length
+ -check fake float functions
+ -make slider
+ -add SanFrancisco analog (font)
+ -finish graph function, for 1 value
+ */
+
+//Includes
 ////////////////////////////////////////////////////////
 #include "main.h"
 #include "color565.h"
 #include "st7735_driver/st7735.h"
-////////////////////////////////////////////////////////
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
+/*---------------------------------------------DEFINES------------------------------------------------*/
+
 //Redefine low level functions
-////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////
 #define MGL_CS_Select() ST7735_SELECT();
 #define MGL_CS_Unselect() ST7735_UNSELECT();
 #define MGL_DC_Data() ST7735_DC_DATA();
@@ -33,26 +44,32 @@ extern "C" {
 #define MGL_SetWindow(x0, y0, x1, y1) ST7735_SetAddressWindow(x0, y0, x1, y1);
 #define MGL_DriverInit() ST7735_Init();
 //#define MGL_SetOrientation(uint8_t orientation);
-////////////////////////////////////////////////////////////////////////////////////////////
+
+// Screen resolution
+////////////////////////////////////////////////////////
+#define MGL_SCR_WIDTH 160U
+#define MGL_SCR_HEIGHT 128U
 
 //Out of display rangle protection
 ////////////////////////////////
 #define MGL_USE_CLIPPING
-////////////////////////////////////////////////////////
 
-// Screen resolution
+// uint16_t
 ////////////////////////////////////////////////////////
-#define MGL_SCR_WIDTH 160
-#define MGL_SCR_HEIGHT 128
+//#define MGL_PRINT_UINT16_L_WITH_NULLS
+#define MGL_PRINT_UINT16_L_WITHOUT_NULLS
+
+// fake float
 ////////////////////////////////////////////////////////
+//#define MGL_PRINT_FAKE_F_L_WITH_NULLS
+#define MGL_PRINT_FAKE_F_L_WITHOUT_NULLS
 
 //BMP buffer size, usage of RAM for function
 ////////////////////////////////////////////////////////
-#define BMP_BUFF_SIZE 64
-////////////////////////////////////////////////////////
+#define BMP_BUFF_SIZE 64U
 
 //Fonts defines
-/////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////
 //Function pointers for PrintInt, PrintUchar, PrintFloat 
 #define FONT_5x8_FP MGL_PrintStr_5x8
 #define FONT_7x11_FP MGL_PrintStr_7x11
@@ -60,126 +77,192 @@ extern "C" {
 #define FONT_17x24_FP MGL_PrintStr_17x24
 #define FONT_23x32_FP MGL_PrintStr_23x32
 
-#define FONT_5x8_WIDTH 5
-#define FONT_5x8_HEIGHT 8
-#define FONT_5x8_SPACING 1
+#define FONT_5x8_WIDTH 5U
+#define FONT_5x8_HEIGHT 8U
+#define FONT_5x8_SPACING 1U
 
-#define FONT_7x11_WIDTH 7
-#define FONT_7x11_HEIGHT 11
-#define FONT_7x11_SPACING 2
+#define FONT_7x11_WIDTH 7U
+#define FONT_7x11_HEIGHT 11U
+#define FONT_7x11_SPACING 2U
 
-#define FONT_12x16_WIDTH 12
-#define FONT_12x16_HEIGHT 16
-#define FONT_12x16_SPACING 2
-#define FONT_12x16_COMMA_SPACING 6
+#define FONT_12x16_WIDTH 12U
+#define FONT_12x16_HEIGHT 16U
+#define FONT_12x16_SPACING 2U
+#define FONT_12x16_COMMA_SPACING 6U
 
-#define FONT_17x24_WIDTH 17
-#define FONT_17x24_HEIGHT 24
-#define FONT_17x24_SPACING 2
-#define FONT_17x24_COMMA_SPACING 6
+#define FONT_17x24_WIDTH 17U
+#define FONT_17x24_HEIGHT 24U
+#define FONT_17x24_SPACING 2U
+#define FONT_17x24_COMMA_SPACING 6U
 
-#define FONT_23x32_WIDTH 23
-#define FONT_23x32_HEIGHT 32
-#define FONT_23x32_SPACING 3
-#define FONT_23x32_COMMA_SPACING 6
-/////////////////////////////////////////////////////////////////
+#define FONT_23x32_WIDTH 23U
+#define FONT_23x32_HEIGHT 32U
+#define FONT_23x32_SPACING 3U
+#define FONT_23x32_COMMA_SPACING 6U
+////////////////////////////////////////////////////////
 
-//Fast functions
-/////////////////////////////////////////////////////////////////
-#define MGL_ROUND(x) ((x) >= 0 ? (uint8_t)((x) + 0.5) : (uint8_t)((x)-0.5))
-#define MGL_RGB565(r, g, b) (((r & 0xF8) << 8) | ((g & 0xFC) << 3) | ((b & 0xF8) >> 3)) 
+//Errors
+////////////////////////////////////////////////////////
+//extern static uint8_t mgl_err_var;
 
-#define MGL_SET_BUF_COLOR(clr) MGL_buf_color=(clr)
-#define MGL_SET_BUF_BG_COLOR(clr) MGL_buf_bg_color=(clr)
-/////////////////////////////////////////////////////////////////
+#define MGL_ERR_CLIPP_FIG 0 //figure clipping
+#define MGL_ERR_CLIPP_BMP 1 //bit map clipping
+#define MGL_ERR_CLIPP_TEXT 2 //text clipping
+#define MGL_ERR_CLIPP_WIDG 3 //widget clipping
+#define MGL_ERR_EMPTY_PTR 4 //empty structure pointer
+#define MGL_ERR_SYMB_QUANT_OOR 5 //symbol quantity is out of range
+#define MGL_ERR_FUNC_PTR_NULL 6 //print function pointer = 0
+#define MGL_ERR_NOT_ENOUGH_SYMB_QUANT 7 //variable was cut before printing
 
-// Bar graph arguments
-/////////////////////////////////////////////////////////////////
-#define MGL_GRAPH_X 7
-#define MGL_GRAPH_Y 20
-#define MGL_GRAPH_WIDTH 146
-#define MGL_GRAPH_HEIGHT 75	
-#define MGL_GRAPH_BG_COLOR COLOR_BLACK
-#define MGL_GRAPH_STROKE_COLOR COLOR_LIGHT_GRAY
-#define MGL_GRAPH_NUM1_COLOR 0x7BFF
-#define MGL_GRAPH_NUM2_COLOR 0xFBEF
-/////////////////////////////////////////////////////////////////
+/*---------------------------------------------VARIABLES------------------------------------------------*/
 
-/////////////////////////////////////////////////////////////////
-extern uint16_t MGL_buf_color;
-extern uint16_t MGL_buf_bg_color;
+//bar graph structure
+////////////////////////////////////////////////////////
+typedef struct _bar_gr {
+	uint16_t *num; ///< pointer to a value
+	uint16_t num_max; ///< top of a bar graph
+	uint8_t x; ///< x axis
+	uint8_t y; ///< y axis
+	uint8_t width; ///< width in pixels
+	uint8_t length; ///< length in pixels
+	uint16_t color; ///<color of internal area
+	uint16_t bg_color; ///<background color
+	uint16_t stroke_color; ///<stroke color
+} bar_gr;
 
-struct bar_gr {
-	uint16_t *num;
-	uint16_t num_max;
-	uint8_t x;
-	uint8_t y;
-	uint8_t width;
-	uint8_t length;
-	uint16_t color;
-	uint16_t bg_color;
-	uint16_t stroke_color;
+//text parameters structure
+////////////////////////////////////////////////////////
+typedef struct text_struct text_struct;
+struct text_struct {
+	uint16_t clr; ///< text color
+	uint16_t bg_clr; ///< text background color
+	uint8_t x; ///< x axis
+	uint8_t y; ///< y axis
+	void (*PrintFuncPtr)(const char *str, text_struct *r); ///< function pointer for printing (fonts change)
 };
-/////////////////////////////////////////////////////////////////
-extern volatile uint8_t MGL_err_var;
-/* MGL_err_var:
--0x01 - figure is out of range
--0x02 - bmp is out of range
--0x04 - text is out of range
--0x08 - widget is out of range
--0x10 - empty pointer in structure
-*/
-/////////////////////////////////////////////////////////////////
-/////////////////////////////////////////////////////////////////
+extern text_struct mgl_t;
+
+/*---------------------------------------------STATIC INLINE------------------------------------------------*/
+////////////////////////////////////////////////////////
+/**
+ * @Brief Function to change text color
+ * @Param[in] clr -> color
+ * @Param[out] r -> text parameters structure
+ */
+static inline void MGL_SetTextClr(uint16_t clr, text_struct *r) {
+	if (r)
+		r->clr = clr;
+}
+
+////////////////////////////////////////////////////////
+/**
+ * @Brief Function to change text color
+ * @Param[in] clr -> color
+ * @Param[out] r -> text parameters structure
+ */
+static inline void MGL_SetTextBgClr(uint16_t bg_clr, text_struct *r) {
+	if (r)
+		r->bg_clr = bg_clr;
+}
+
+////////////////////////////////////////////////////////
+/**
+ * @Brief Function to change text color
+ * @Param[in] clr -> color
+ * @Param[out] r -> text parameters structure
+ */
+static inline void MGL_SetTextCursor(uint8_t x, uint8_t y, text_struct *r) {
+	if (r) {
+		r->x = x;
+		r->y = y;
+	}
+}
+
+////////////////////////////////////////////////////////
+/**
+ * @Brief Function to change text color
+ * @Param[in] PrintFuncPtr -> another font print function
+ * @Param[out] r -> text parameters structure
+ */
+static inline void MGL_SetTextFont(void (*PrintFuncPtr)(const char*, text_struct*), text_struct *r) {
+	if (r && PrintFuncPtr)
+		r->PrintFuncPtr = PrintFuncPtr;
+}
+
+////////////////////////////////////////////////////////
+/**
+ * @Brief Function to change text color
+ * @Param[in] clr -> color
+ * @Param[out] r -> text parameters structure
+ */
+static inline void MGL_PrintStr(const char *str, text_struct *r) {
+	if (r && r->PrintFuncPtr)
+		r->PrintFuncPtr(str, r); //flush it to a display
+}
+
+/*---------------------------------------------MACROS------------------------------------------------*/
+
+//change text parameters
+#define MGL_SET_TEXT_CLR(color) (mgl_t.clr = (uint16_t)(color))
+#define MGL_SET_TEXT_BG_CLR(color) (mgl_t.bg_clr = (uint16_t)(color))
+#define MGL_SET_TEXT_CURSOR(x_axis,y_axis) do{\
+		mgl_t.x = (uint8_t)(x_axis);\
+		mgl_t.y = (uint8_t)(y_axis);\
+	}while(0)
+#define MGL_SET_TEXT_FONT(f_ptr) MGL_SetTextFont((f_ptr), &mgl_t)
+
+#define MGL_FILL_SCREEN(clr) MGL_FillRect(0,0,MGL_SCR_WIDTH-1,MGL_SCR_HEIGHT-1,(clr))
+#define MGL_DRAW_LINE(x0,y,x1,clr) MGL_FillRect(x0,y,x1,y,clr)
+#define MGL_DRAW_H_LINE_W(x,y,w,clr) MGL_FillRect(x,y,x+w-1,y,clr)
+#define MGL_DRAW_V_LINE_H(x,y,h,clr) MGL_FillRect(x,y,x,y+h-1,clr)
+#define MGL_FILL_RECT_WH(x,y,w,h,clr) MGL_FillRect(x,y,x+w-1,y+h-1,clr)
+#define MGL_DRAW_RECT_WH(x,y,w,h,clr) MGL_DrawRect(x,y,x+w-1,y+h-1,clr)
+#define MGL_DRAW_ROUND_RECT_WH(x,y,w,h,clr) MGL_DrawRoundRect(x,y,x+w-1,y+h-1,clr)
+
+#define MGL_ROUND(x) ((x) >= 0 ? (uint8_t)((x) + 0.5) : (uint8_t)((x)-0.5))
+#define MGL_RGB565(r, g, b) (((r & 0xF8) << 8) | ((g & 0xFC) << 3) | ((b & 0xF8) >> 3))
+
+
+/*---------------------------------------------FUNCTIONS------------------------------------------------*/
 
 //Figures
 ////////////////////////////////////////////////////////////////////////////////////////////
 //#define MGL_DrawPixel(x,y,clr) MGL_FillRect(x,y,x,y,clr);
 void MGL_DrawPixel(uint8_t x, uint8_t y, uint16_t color);
 void MGL_FillRect(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1, uint16_t color);
-#define MGL_FillScreen(clr) MGL_FillRect(0,0,MGL_SCR_WIDTH-1,MGL_SCR_HEIGHT-1,(clr))
-#define MGL_DrawHLine(x0,y,x1,clr) MGL_FillRect(x0,y,x1,y,clr)
-#define MGL_DrawVLine(x,y0,y1,clr) MGL_FillRect(x,y0,x,y1,clr)
 void MGL_DrawLine(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1, uint16_t color);
 void MGL_DrawRect(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1, uint16_t color);
 void MGL_DrawRoundRect(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1, uint16_t color);
-
 void MGL_DrawCircle(uint8_t x, uint8_t y, uint8_t r, uint16_t color);
 void MGL_FillCircle(uint8_t x, uint8_t y, uint8_t r, uint16_t color);
 void MGL_DrawRomb(uint8_t x, uint8_t y, uint8_t r, uint16_t color);
 
-#define MGL_DrawHLineW(x,y,w,clr) MGL_FillRect(x,y,x+w-1,y,clr)
-#define MGL_DrawVLineH(x,y,h,clr) MGL_FillRect(x,y,x,y+h-1,clr)
-#define MGL_FillRectWH(x,y,w,h,clr) MGL_FillRect(x,y,x+w-1,y+h-1,clr)
-#define MGL_DrawRectWH(x,y,w,h,clr) MGL_DrawRect(x,y,x+w-1,y+h-1,clr)
-#define MGL_DrawRoundRectWH(x,y,w,h,clr) MGL_DrawRoundRect(x,y,x+w-1,y+h-1,clr)
-////////////////////////////////////////////////////////////////////////////////////////////
-
 //BMP
 ////////////////////////////////////////////////////////////////////////////////////////////
-void MGL_DrawArray(const uint8_t *array,int8_t x, int8_t y);
-void MGL_DrawColorArray(const uint16_t *array,int8_t x, int8_t y);
+void MGL_DrawArray(const uint8_t *array, int8_t x, int8_t y);
+void MGL_DrawColorArray(const uint16_t *array, int8_t x, int8_t y);
 ////////////////////////////////////////////////////////////////////////////////////////////
 
 //Text
-////////////////////////////////////////////////////////////////////////////////////////////	
-void MGL_PrintStr_5x8(char *str,uint8_t x, uint8_t y);
-void MGL_PrintStr_5x8_Resize(char *str,uint8_t size,uint8_t x, uint8_t y); //not used in the below functions(int,float...)
-void MGL_PrintStr_7x11(char *str,uint8_t x, uint8_t y);
-void MGL_PrintStr_12x16(char *str,uint8_t x,uint8_t y);
-void MGL_PrintStr_17x24(char *str,uint8_t x,uint8_t y);
-void MGL_PrintStr_23x32(char *str,uint8_t x,uint8_t y);
-
-void MGL_PrintUcharR(uint8_t num,uint8_t x,uint8_t y,void (*PrintFuncPtr)(char *, uint8_t ,uint8_t ));
-void MGL_PrintIntL(int16_t num,uint8_t x,uint8_t y,void (*PrintFuncPtr)(char *, uint8_t ,uint8_t ));
-void MGL_PrintUintR(uint16_t num,uint8_t num_quant,uint8_t x,uint8_t y,void (*PrintFuncPtr)(char *, uint8_t ,uint8_t ));
-void MGL_PrintFloatTinyR(uint16_t fake_f,uint8_t num_quant,uint8_t num_aft_comma,uint8_t x,uint8_t y,void (*PrintFuncPtr)(char *, uint8_t ,uint8_t ));
-void MGL_PrintFloatTinyL(uint16_t fake_f,uint8_t num_aft_comma,uint8_t x,uint8_t y,void (*PrintFuncPtr)(char *, uint8_t ,uint8_t ));
 ////////////////////////////////////////////////////////////////////////////////////////////
+void MGL_PrintStr_5x8(const char *str, text_struct *r);
+void MGL_PrintStr_5x8_Resize(const char *str, uint8_t size, text_struct *r); //not used in the functions below (int,float...)
+void MGL_PrintStr_7x11(const char *str, text_struct *r);
+void MGL_PrintStr_12x16(const char *str, text_struct *r);
+void MGL_PrintStr_17x24(const char *str, text_struct *r);
+void MGL_PrintStr_23x32(const char *str, text_struct *r);
 
-//Vidgets
+void MGL_PrintUint8_R(uint8_t num, text_struct *r);
+void MGL_PrintInt16_L(int16_t num, uint8_t symb_quant, text_struct *r);
+void MGL_PrintUint16_L(uint16_t num, uint8_t symb_quant, text_struct *r);
+void MGL_PrintInt16_R(int16_t num, uint8_t symb_quant, text_struct *r);
+void MGL_PrintUint16_R(uint16_t num, uint8_t symb_quant, text_struct *r);
+void MGL_PrintFloatTiny_R(uint16_t fake_f, uint8_t symb_quant, uint8_t num_aft_comma, text_struct *r);
+void MGL_PrintFloatTiny_L(uint16_t fake_f, uint8_t symb_quant, uint8_t num_aft_comma, text_struct *r);
+
+//Widgets
 ////////////////////////////////////////////////////////////////////////////////////////////
-void MGL_DrawBar(struct bar_gr *t);
+void MGL_DrawBar(bar_gr *t);
 ////////////////////////////////////////////////////////////////////////////////////////////
 
 //Num to string
@@ -188,8 +271,35 @@ void MGL_Itoa(int16_t n, char s[]);
 void MGL_Reverse(char s[]);
 ////////////////////////////////////////////////////////////////////////////////////////////
 
+//Error
+////////////////////////////////////////////////////////////////////////////////////////////
+void MGL_SetErr(uint8_t *err_var, uint8_t err_code);
+__weak void MGL_PrintErr(void);
+////////////////////////////////////////////////////////////////////////////////////////////
+
+//Service
+////////////////////////////////////////////////////////////////////////////////////////////
+void MGL_SetBufClr(uint16_t new_clr);
+void MGL_SetBufBGClr(uint16_t new_clr);
+////////////////////////////////////////////////////////////////////////////////////////////
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 #endif
+
+/*
+ * // Bar graph arguments
+ /////////////////////////////////////////////////////////////////
+ #define MGL_GRAPH_X 7U
+ #define MGL_GRAPH_Y 20U
+ #define MGL_GRAPH_WIDTH 146U
+ #define MGL_GRAPH_HEIGHT 75U
+ #define MGL_GRAPH_BG_COLOR COLOR_BLACK
+ #define MGL_GRAPH_STROKE_COLOR COLOR_LIGHT_GRAY
+ #define MGL_GRAPH_NUM1_COLOR 0x7BFF
+ #define MGL_GRAPH_NUM2_COLOR 0xFBEF
+ /////////////////////////////////////////////////////////////////
+ */
+
