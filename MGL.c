@@ -9,16 +9,14 @@
 
 //Display driver
 ////////////////////////////////////////////////////////////////////////////////////////////
-#include "STM32_Library_My_Graphic_Library/st7735_driver/st7735.h"
+#include "MGL/st7735_driver/st7735.h"
 ////////////////////////////////////////////////////////////////////////////////////////////
 
 //Variables
 ////////////////////////////////////////////////////////////////////////////////////////////
-static uint16_t mgl_buf_clr;
-static uint16_t mgl_buf_bg_clr;
-static uint8_t mgl_err_var;
+static uint16_t mgl_err_var;
 
-text_struct mgl_t;
+mgl_buf_type mgl_t;
 //mgl_t {
 //	.clr = 0xFF,
 //	.bg_clr = 0x00,
@@ -128,9 +126,9 @@ void MGL_DrawLine(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1, uint16_t color
 	}
 #endif
 	if (x0 == x1)
-		MGL_DRAW_V_LINE_H(x0, y0, y1, color);
+		MGL_DRAW_V_LINE(x0, y0, y1, color);
 	else if (y0 == y1)
-		MGL_DRAW_H_LINE_W(x0, x1, y0, color);
+		MGL_DRAW_H_LINE(x0, x1, y0, color);
 	else {
 		int sx, sy, e2, err;
 		int dx = (uint16_t) (x1 - x0);
@@ -164,10 +162,10 @@ void MGL_DrawRect(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1, uint16_t color
 		return;
 	}
 #endif
-	MGL_DRAW_H_LINE_W(x0, y0, x1, color);
-	MGL_DRAW_H_LINE_W(x0, y1, x1, color);
-	MGL_DRAW_V_LINE_H(x0, y0, y1, color);
-	MGL_DRAW_V_LINE_H(x1, y0, y1, color);
+	MGL_DRAW_H_LINE(x0, y0, x1, color);
+	MGL_DRAW_H_LINE(x0, y1, x1, color);
+	MGL_DRAW_V_LINE(x0, y0, y1, color);
+	MGL_DRAW_V_LINE(x1, y0, y1, color);
 }
 ////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -179,10 +177,10 @@ void MGL_DrawRoundRect(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1, uint16_t 
 		return;
 	}
 #endif
-	MGL_DRAW_V_LINE_H(x0, y0 + 2, y1 - 2, color);
-	MGL_DRAW_V_LINE_H(x1, y0 + 2, y1 - 2, color);
-	MGL_DRAW_H_LINE_W(x0 + 2, y0, x1 - 2, color);
-	MGL_DRAW_H_LINE_W(x0 + 2, y1, x1 - 2, color);
+	MGL_DRAW_V_LINE(x0, y0 + 2, y1 - 2, color);
+	MGL_DRAW_V_LINE(x1, y0 + 2, y1 - 2, color);
+	MGL_DRAW_H_LINE(x0 + 2, y0, x1 - 2, color);
+	MGL_DRAW_H_LINE(x0 + 2, y1, x1 - 2, color);
 	MGL_DrawPixel(x0 + 1, y0 + 1, color);
 	MGL_DrawPixel(x1 - 1, y0 + 1, color);
 	MGL_DrawPixel(x1 - 1, y1 - 1, color);
@@ -344,23 +342,30 @@ void MGL_DrawRomb(uint8_t x, uint8_t y, uint8_t r, uint16_t color) {
 /**
  * @brief functions draws BMP monochrome
  * first 2 elements of array - width and height
+ * SET X & Y by: MGL_SetCursor(x,y,&mgl_t)
+ * SET COLOR BY: MGL_SetColor(x,y,&mgl_t)
  * @param[in] *array - ptr of array
- * @param[in] x - axis X (from left to right)
- * @param[in] y - axis Y (from up to down)
- * MGL_SET_TEXT_COLOR(clr) - color of BMP
- * MGL_SET_TEXT_BG_COLOR(clr) - background of BMP
+ * @Param[in/out] *r -> structure pointer
  */
-void MGL_DrawArray(const uint8_t *array, int8_t x, int8_t y) {
+void MGL_DrawArray(const uint8_t *array, mgl_buf_type *r) {
+	if (r == 0) {
+		MGL_SetErr(&mgl_err_var, MGL_ERR_EMPTY_PTR);
+	}
+
 	uint16_t array_width = *(array); //arrangle limits
 	uint16_t array_height = *(array + 1); //arrangle limits
 
 #ifdef MGL_USE_CLIPPING
-	if (array_width > MGL_SCR_WIDTH - 1 || array_height > MGL_SCR_HEIGHT - 1)
+	if (array_width > MGL_SCR_WIDTH - 1 || array_height > MGL_SCR_HEIGHT - 1) {
+		MGL_SetErr(&mgl_err_var, MGL_ERR_CLIPP_BMP);
 		return;
-	MGL_SetErr(&mgl_err_var, MGL_ERR_CLIPP_BMP);
+	}
 #endif
-	uint8_t clr[] = MGL_DISOLVE_COLOR(mgl_buf_clr);
-	uint8_t bg_clr[] = MGL_DISOLVE_COLOR(mgl_buf_bg_clr);
+
+	uint8_t clr[] = MGL_DISOLVE_COLOR(r->clr);
+	uint8_t bg_clr[] = MGL_DISOLVE_COLOR(r->bg_clr);
+	uint8_t x = r->x;
+	uint8_t y = r->y;
 	uint8_t raws_amount = array_height / 8; // printing chunks amount
 
 	MGL_CS_Select();
@@ -384,21 +389,29 @@ void MGL_DrawArray(const uint8_t *array, int8_t x, int8_t y) {
 ////////////////////////////////////////////////////////////////////////////////////////////
 /**
  * @brief functions draws color BMP
+ * SET X & Y by: MGL_SetCursor(x,y,&mgl_t)
  * first 2 elements of array - width and height
- * function prints area of BMP_BUFF_SIZE
- * and than rest (if it left)
- * @param[in] *array - ptr of array
- * @param[in] x - axis X (from left to right)
- * @param[in] y - axis Y (from up to down)
+ * function prints area by chunks (BMP_BUFF_SIZE)
+ * @param[in] *array -> ptr of array
+ * @param[in] *r -> mgl common structure
  */
-void MGL_DrawColorArray(const uint16_t *array, int8_t x, int8_t y) {
+void MGL_DrawColorArray(const uint16_t *array, const mgl_buf_type *r) {
+	if (r == 0) {
+		MGL_SetErr(&mgl_err_var, MGL_ERR_EMPTY_PTR);
+	}
+
 	uint16_t array_width = *(array + 1); //arrangle limits
 	uint16_t array_height = *(array); //arrangle limits
+
 #ifdef MGL_USE_CLIPPING
-	if (array_width > MGL_SCR_WIDTH - 1 || array_height > MGL_SCR_HEIGHT - 1)
+	if (array_width > MGL_SCR_WIDTH - 1 || array_height > MGL_SCR_HEIGHT - 1) {
 		return;
-	MGL_SetErr(&mgl_err_var, MGL_ERR_CLIPP_BMP);
+		MGL_SetErr(&mgl_err_var, MGL_ERR_CLIPP_BMP);
+	}
 #endif
+
+	uint8_t x = r->x;
+	uint8_t y = r->y;
 	uint16_t pix_buffer[BMP_BUFF_SIZE];   // Pixel buffer (16 bits per pixel)
 	uint8_t *clr_buf_ptr = (uint8_t*) &pix_buffer; // color is 16 bit, but we can send only 8 bit array
 	uint16_t nb = ((uint16_t) array_height * array_width) / BMP_BUFF_SIZE; // Work out the number whole buffers to send
@@ -433,12 +446,17 @@ void MGL_DrawColorArray(const uint16_t *array, int8_t x, int8_t y) {
 ////////////////////////////////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////////////////
-void MGL_PrintChar_5x8(uint8_t chr, uint8_t x, uint16_t y) {
-	if (chr > 127)
-		return;
+static void MGL_PrintChar_5x8(uint8_t chr, uint8_t x, uint8_t y, const mgl_buf_type *r) {
+	if (r == 0) {
+		MGL_SetErr(&mgl_err_var, MGL_ERR_EMPTY_PTR);
+	}
 
-	uint8_t clr[] = MGL_DISOLVE_COLOR(mgl_buf_clr);
-	uint8_t bg_clr[] = MGL_DISOLVE_COLOR(mgl_buf_bg_clr);
+	if (chr > 127) {
+		MGL_SetErr(&mgl_err_var, MGL_ERR_NOT_SUPP_SYMB);
+		return;
+	}
+	uint8_t clr[] = MGL_DISOLVE_COLOR(r->clr);
+	uint8_t bg_clr[] = MGL_DISOLVE_COLOR(r->bg_clr);
 
 	MGL_CS_Select();
 	MGL_SetWindow(x, y, x+FONT_5x8_WIDTH-1, y+FONT_5x8_HEIGHT-1);
@@ -458,16 +476,21 @@ void MGL_PrintChar_5x8(uint8_t chr, uint8_t x, uint16_t y) {
 ////////////////////////////////////////////////////////////////////////////////////////////
 
 ////////////////////////////////////////////////////////////////////////////////////////////
-void MGL_PrintChar_5x8_Resize(uint8_t chr, uint8_t size, uint8_t x, uint16_t y) {
-	if (chr > 127)
+static void MGL_PrintChar_5x8_Resize(uint8_t chr, uint8_t size, uint8_t x, uint8_t y, const mgl_buf_type *r) {
+	if (r == 0) {
+		MGL_SetErr(&mgl_err_var, MGL_ERR_EMPTY_PTR);
+	}
+	if (chr > 127) {
+		MGL_SetErr(&mgl_err_var, MGL_ERR_NOT_SUPP_SYMB);
 		return;
+	}
 
 	for (uint8_t j = 0; j < FONT_5x8_HEIGHT; j++) {
 		for (uint8_t i = 0; i < FONT_5x8_WIDTH; i++) {
 			if (*(font_5x8 + (chr * FONT_5x8_WIDTH) + i) & 1 << j)
-				MGL_FillRect(x + size * i, y + size * j, x + size, y + size, mgl_buf_clr);
+				MGL_FillRect(x + size * i, y + size * j, x + size, y + size, r->clr);
 			else
-				MGL_FillRect(x + size * i, y + size * j, x + size, y + size, mgl_buf_bg_clr);
+				MGL_FillRect(x + size * i, y + size * j, x + size, y + size, r->bg_clr);
 		}
 	}
 }
@@ -475,14 +498,20 @@ void MGL_PrintChar_5x8_Resize(uint8_t chr, uint8_t size, uint8_t x, uint16_t y) 
 ////////////////////////////////////////////////////////////////////////////////////////////
 
 ////////////////////////////////////////////////////////////////////////////////////////////
-void MGL_PrintChar_7x11(uint8_t chr, uint16_t x, uint16_t y) {
-	uint8_t clr[] = MGL_DISOLVE_COLOR(mgl_buf_clr);
-	uint8_t bg_clr[] = MGL_DISOLVE_COLOR(mgl_buf_bg_clr);
+static void MGL_PrintChar_7x11(uint8_t chr, uint8_t x, uint8_t y, const mgl_buf_type *r) {
+	if (r == 0) {
+		MGL_SetErr(&mgl_err_var, MGL_ERR_EMPTY_PTR);
+	}
 
 	if (chr < 32)
 		chr = 32;
-	if (chr > 127)
+	if (chr > 127) {
+		MGL_SetErr(&mgl_err_var, MGL_ERR_NOT_SUPP_SYMB);
 		return;
+	}
+
+	uint8_t clr[] = MGL_DISOLVE_COLOR(r->clr);
+	uint8_t bg_clr[] = MGL_DISOLVE_COLOR(r->bg_clr);
 
 	MGL_CS_Select();
 	MGL_SetWindow(x, y, x+FONT_7x11_WIDTH-1, y+FONT_7x11_HEIGHT-1);
@@ -501,9 +530,13 @@ void MGL_PrintChar_7x11(uint8_t chr, uint16_t x, uint16_t y) {
 ////////////////////////////////////////////////////////////////////////////////////////////
 
 ////////////////////////////////////////////////////////////////////////////////////////////
-void MGL_PrintChar_12x16(uint8_t chr, uint8_t x, uint8_t y) {
-	uint8_t clr[] = MGL_DISOLVE_COLOR(mgl_buf_clr);
-	uint8_t bg_clr[] = MGL_DISOLVE_COLOR(mgl_buf_bg_clr);
+static void MGL_PrintChar_12x16(uint8_t chr, uint8_t x, uint8_t y, const mgl_buf_type *r) {
+	if (r == 0) {
+		MGL_SetErr(&mgl_err_var, MGL_ERR_EMPTY_PTR);
+	}
+
+	uint8_t clr[] = MGL_DISOLVE_COLOR(r->clr);
+	uint8_t bg_clr[] = MGL_DISOLVE_COLOR(r->bg_clr);
 	char char_addr;
 
 	if (chr < 32)
@@ -532,9 +565,13 @@ void MGL_PrintChar_12x16(uint8_t chr, uint8_t x, uint8_t y) {
 ////////////////////////////////////////////////////////////////////////////////////////////
 
 ////////////////////////////////////////////////////////////////////////////////////////////
-void MGL_PrintChar_17x24(uint8_t chr, uint8_t x, uint8_t y) {
-	uint8_t clr[] = MGL_DISOLVE_COLOR(mgl_buf_clr);
-	uint8_t bg_clr[] = MGL_DISOLVE_COLOR(mgl_buf_bg_clr);
+static void MGL_PrintChar_17x24(uint8_t chr, uint8_t x, uint8_t y, const mgl_buf_type *r) {
+	if (r == 0) {
+		MGL_SetErr(&mgl_err_var, MGL_ERR_EMPTY_PTR);
+	}
+
+	uint8_t clr[] = MGL_DISOLVE_COLOR(r->clr);
+	uint8_t bg_clr[] = MGL_DISOLVE_COLOR(r->bg_clr);
 
 	if (chr < 32)
 		chr = 32;
@@ -562,9 +599,13 @@ void MGL_PrintChar_17x24(uint8_t chr, uint8_t x, uint8_t y) {
 ////////////////////////////////////////////////////////////////////////////////////////////
 
 ////////////////////////////////////////////////////////////////////////////////////////////
-void MGL_PrintChar_23x32(uint8_t chr, uint8_t x, uint8_t y) {
-	uint8_t clr[] = MGL_DISOLVE_COLOR(mgl_buf_clr);
-	uint8_t bg_clr[] = MGL_DISOLVE_COLOR(mgl_buf_bg_clr);
+static void MGL_PrintChar_23x32(uint8_t chr, uint8_t x, uint8_t y, const mgl_buf_type *r) {
+	if (r == 0) {
+		MGL_SetErr(&mgl_err_var, MGL_ERR_EMPTY_PTR);
+	}
+
+	uint8_t clr[] = MGL_DISOLVE_COLOR(r->clr);
+	uint8_t bg_clr[] = MGL_DISOLVE_COLOR(r->bg_clr);
 
 	if (chr < 32)
 		chr = 32;
@@ -598,7 +639,11 @@ void MGL_PrintChar_23x32(uint8_t chr, uint8_t x, uint8_t y) {
  * @param[in] x axis X (from left to right)
  * @param[in] y axis Y (from up to down)
  */
-void MGL_PrintStr_5x8(const char *str, text_struct *r) {
+void MGL_PrintStr_5x8(const char *str, mgl_buf_type *r) {
+	if (r == 0) {
+		MGL_SetErr(&mgl_err_var, MGL_ERR_EMPTY_PTR);
+	}
+
 #ifdef MGL_USE_CLIPPING
 	if (r->y + FONT_5x8_HEIGHT > MGL_SCR_HEIGHT) {
 		MGL_SetErr(&mgl_err_var, MGL_ERR_CLIPP_TEXT);
@@ -606,15 +651,16 @@ void MGL_PrintStr_5x8(const char *str, text_struct *r) {
 	}
 #endif
 	uint8_t shift = FONT_5x8_WIDTH + FONT_5x8_SPACING;	//calculate distance to next symbol
-	uint8_t x = r->x;
 	while (*str) {
-		MGL_PrintChar_5x8(*str++, x, r->y); //print next symbol
-		x += shift;
+		MGL_PrintChar_5x8(*str++, r->x, r->y, r); //print next symbol
+		r->x += shift;
 #ifdef MGL_USE_CLIPPING
-		if (x > MGL_SCR_WIDTH - 1 - shift)
+		if (r->x > MGL_SCR_WIDTH - 1 - shift)
 			return;	//next symbol X + symbol width > screen resolution -> stop print
 #endif
 	};
+	r->x += shift;
+	; //next symbol position
 }
 ////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -628,20 +674,26 @@ void MGL_PrintStr_5x8(const char *str, text_struct *r) {
  * @param[in] x axis X (from left to right)
  * @param[in] y axis Y (from up to down)
  */
-void MGL_PrintStr_5x8_Resize(const char *str, uint8_t size, text_struct *r) {
+void MGL_PrintStr_5x8_Resize(const char *str, uint8_t size, mgl_buf_type *r) {
+	if (r == 0) {
+		MGL_SetErr(&mgl_err_var, MGL_ERR_EMPTY_PTR);
+	}
+
 	uint8_t shift = size * (FONT_5x8_WIDTH + FONT_5x8_SPACING);	//calculate distance to next symbol
-	uint8_t x = r->x;
+
 	while (*str) {
-		MGL_PrintChar_5x8_Resize(*str++, size, x, r->y); //print next symbol
-		x += shift;
+		MGL_PrintChar_5x8_Resize(*str++, size, r->x, r->y, r); //print next symbol
+		r->x += shift;
 #ifdef MGL_USE_CLIPPING
 		//next symbol X + symbol width > screen resolution -> stop print
-		if (x > MGL_SCR_WIDTH - 1 - shift) {
+		if (r->x > MGL_SCR_WIDTH - 1 - shift) {
 			MGL_SetErr(&mgl_err_var, MGL_ERR_CLIPP_TEXT);
 			return;
 		}
 #endif
 	};
+	r->x += shift;
+	; //next symbol position
 }
 ////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -652,7 +704,11 @@ void MGL_PrintStr_5x8_Resize(const char *str, uint8_t size, text_struct *r) {
  * @param[in] x axis X (from left to right)
  * @param[in] y axis Y (from up to down)
  */
-void MGL_PrintStr_7x11(const char *str, text_struct *r) {
+void MGL_PrintStr_7x11(const char *str, mgl_buf_type *r) {
+	if (r == 0) {
+		MGL_SetErr(&mgl_err_var, MGL_ERR_EMPTY_PTR);
+	}
+
 #ifdef MGL_USE_CLIPPING
 	if (r->y + FONT_7x11_HEIGHT > MGL_SCR_HEIGHT) {
 		MGL_SetErr(&mgl_err_var, MGL_ERR_CLIPP_TEXT);
@@ -660,18 +716,19 @@ void MGL_PrintStr_7x11(const char *str, text_struct *r) {
 	}
 #endif
 	uint8_t shift = FONT_7x11_WIDTH + FONT_7x11_SPACING;	//calculate distance to next symbol
-	uint8_t x = r->x;
+
 	while (*str) {
-		MGL_PrintChar_7x11(*str++, x, r->y); //print next symbol
-		x += shift;
+		MGL_PrintChar_7x11(*str++, r->x, r->y, r); //print next symbol
+		r->x += shift;
 #ifdef MGL_USE_CLIPPING
 		//next symbol X + symbol width > screen resolution -> stop print
-		if (x > MGL_SCR_WIDTH - 1 - shift) {
+		if (r->x > MGL_SCR_WIDTH - 1 - shift) {
 			MGL_SetErr(&mgl_err_var, MGL_ERR_CLIPP_TEXT);
 			return;
 		}
 #endif
 	};
+	r->x += shift; //to shift global cursor
 }
 ////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -682,7 +739,11 @@ void MGL_PrintStr_7x11(const char *str, text_struct *r) {
  * @param[in] x axis X (from left to right)
  * @param[in] y axis Y (from up to down)
  */
-void MGL_PrintStr_12x16(const char *str, text_struct *r) {
+void MGL_PrintStr_12x16(const char *str, mgl_buf_type *r) {
+	if (r == 0) {
+		MGL_SetErr(&mgl_err_var, MGL_ERR_EMPTY_PTR);
+	}
+
 #ifdef MGL_USE_CLIPPING
 	if (r->y + FONT_12x16_HEIGHT > MGL_SCR_HEIGHT) {
 		MGL_SetErr(&mgl_err_var, MGL_ERR_CLIPP_TEXT);
@@ -691,24 +752,24 @@ void MGL_PrintStr_12x16(const char *str, text_struct *r) {
 #endif
 	uint8_t shift = FONT_12x16_WIDTH + FONT_12x16_SPACING;	//calculate distance to next symbol
 	uint8_t symb_buf;
-	uint8_t x = r->x;
 
 	while (*str) {
 		symb_buf = *str++;
 		if (symb_buf == '.')
-			x += FONT_12x16_COMMA_SPACING; //for print float fucntion
+			r->x += FONT_12x16_COMMA_SPACING; //for print float fucntion
 		else {
-			MGL_PrintChar_12x16(symb_buf, x, r->y); //print next symbol
-			x += shift;
+			MGL_PrintChar_12x16(symb_buf, r->x, r->y, r); //print next symbol
+			r->x += shift;
 		}
 #ifdef MGL_USE_CLIPPING
 		//next symbol X + symbol width > screen resolution -> stop print
-		if (x > MGL_SCR_WIDTH - 1 - shift) {
+		if (r->x > MGL_SCR_WIDTH - 1 - shift) {
 			MGL_SetErr(&mgl_err_var, MGL_ERR_CLIPP_TEXT);
 			return;
 		}
 #endif
 	};
+	r->x += shift; //to shift global cursor
 }
 ////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -719,7 +780,11 @@ void MGL_PrintStr_12x16(const char *str, text_struct *r) {
  * @param[in] x axis X (from left to right)
  * @param[in] y axis Y (from up to down)
  */
-void MGL_PrintStr_17x24(const char *str, text_struct *r) {
+void MGL_PrintStr_17x24(const char *str, mgl_buf_type *r) {
+	if (r == 0) {
+		MGL_SetErr(&mgl_err_var, MGL_ERR_EMPTY_PTR);
+	}
+
 #ifdef MGL_USE_CLIPPING
 	if (r->y + FONT_17x24_HEIGHT > MGL_SCR_HEIGHT) {
 		MGL_SetErr(&mgl_err_var, MGL_ERR_CLIPP_TEXT);
@@ -728,24 +793,24 @@ void MGL_PrintStr_17x24(const char *str, text_struct *r) {
 #endif
 	uint8_t shift = FONT_17x24_WIDTH + FONT_17x24_SPACING;	//calculate distance to next symbol
 	uint8_t symb_buf;
-	uint8_t x = r->x;
 
 	while (*str) {
 		symb_buf = *str++;
 		if (symb_buf == '.')
-			x += FONT_17x24_COMMA_SPACING; //for print float fucntion
+			r->x += FONT_17x24_COMMA_SPACING; //for print float fucntion
 		else {
-			MGL_PrintChar_17x24(symb_buf, x, r->y); //print next symbol
-			x += shift;
+			MGL_PrintChar_17x24(symb_buf, r->x, r->y, r); //print next symbol
+			r->x += shift;
 		}
 #ifdef MGL_USE_CLIPPING
 		//next symbol X + symbol width > screen resolution -> stop print
-		if (x > MGL_SCR_WIDTH - 1 - shift) {
+		if (r->x > MGL_SCR_WIDTH - 1 - shift) {
 			MGL_SetErr(&mgl_err_var, MGL_ERR_CLIPP_TEXT);
 			return;
 		}
 #endif
 	};
+	r->x += shift; //to shift global cursor
 }
 ////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -756,7 +821,11 @@ void MGL_PrintStr_17x24(const char *str, text_struct *r) {
  * @param[in] x axis X (from left to right)
  * @param[in] y axis Y (from up to down)
  */
-void MGL_PrintStr_23x32(const char *str, text_struct *r) {
+void MGL_PrintStr_23x32(const char *str, mgl_buf_type *r) {
+	if (r == 0) {
+		MGL_SetErr(&mgl_err_var, MGL_ERR_EMPTY_PTR);
+	}
+
 #ifdef MGL_USE_CLIPPING
 	if (r->y + FONT_23x32_HEIGHT > MGL_SCR_HEIGHT) {
 		MGL_SetErr(&mgl_err_var, MGL_ERR_CLIPP_TEXT);
@@ -765,24 +834,24 @@ void MGL_PrintStr_23x32(const char *str, text_struct *r) {
 #endif
 	uint8_t shift = FONT_23x32_WIDTH + FONT_23x32_SPACING; //calculate distance to next symbol
 	uint8_t symb_buf;
-	uint8_t x = r->x;
 
 	while (*str) {
 		symb_buf = *str++;
 		if (symb_buf == '.')
-			x += FONT_23x32_COMMA_SPACING; //for print float fucntion
+			r->x += FONT_23x32_COMMA_SPACING; //for print float fucntion
 		else {
-			MGL_PrintChar_23x32(symb_buf, x, r->y); //print next symbol
-			x += shift;
+			MGL_PrintChar_23x32(symb_buf, r->x, r->y, r); //print next symbol
+			r->x += shift;
 		}
 #ifdef MGL_USE_CLIPPING
 		//next symbol X + symbol width > screen resolution -> stop print
-		if (x > MGL_SCR_WIDTH - 1 - shift) {
+		if (r->x > MGL_SCR_WIDTH - 1 - shift) {
 			MGL_SetErr(&mgl_err_var, MGL_ERR_CLIPP_TEXT);
 			return;
 		}
 #endif
 	};
+	r->x += shift; //to shift global cursor
 }
 ////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -795,7 +864,7 @@ void MGL_PrintStr_23x32(const char *str, text_struct *r) {
  * @param[in] y axis Y (from up to down)
  * @param[out] PrintFuncPtr print string function pointer (to change fonts)
  */
-void MGL_PrintUint8_R(uint8_t num, text_struct *r) {
+void MGL_PrintUint8_R(uint8_t num, mgl_buf_type *r) {
 	if (r == 0 && r->PrintFuncPtr == 0) {
 		MGL_SetErr(&mgl_err_var, MGL_ERR_FUNC_PTR_NULL);
 		return;
@@ -836,7 +905,7 @@ void MGL_PrintUint8_R(uint8_t num, text_struct *r) {
  * @param[in] y axis Y (from up to down)
  * @param[out] PrintFuncPtr print string function pointer (to change fonts)
  */
-void MGL_PrintInt16_L(int16_t num, uint8_t symb_quant, text_struct *r) {
+void MGL_PrintInt16_L(int16_t num, uint8_t symb_quant, mgl_buf_type *r) {
 	if (symb_quant == 0 || symb_quant > 6) {
 		MGL_SetErr(&mgl_err_var, MGL_ERR_SYMB_QUANT_OOR);
 		return;
@@ -893,7 +962,7 @@ void MGL_PrintInt16_L(int16_t num, uint8_t symb_quant, text_struct *r) {
  * @param[in] y axis Y (from up to down)
  * @param[out] PrintFuncPtr print string function pointer (to change fonts)
  */
-void MGL_PrintUint16_L(uint16_t num, uint8_t symb_quant, text_struct *r) {
+void MGL_PrintUint16_L(uint16_t num, uint8_t symb_quant, mgl_buf_type *r) {
 	if (symb_quant <= 0 || symb_quant > 5) {
 		MGL_SetErr(&mgl_err_var, MGL_ERR_SYMB_QUANT_OOR);
 		return;
@@ -958,7 +1027,7 @@ void MGL_PrintUint16_L(uint16_t num, uint8_t symb_quant, text_struct *r) {
  * @param[in] y - axis Y (from up to down)
  * @param[out] PrintFuncPtr print string function pointer (to change fonts)
  */
-void MGL_PrintInt16_R(int16_t num, uint8_t symb_quant, text_struct *r) {
+void MGL_PrintInt16_R(int16_t num, uint8_t symb_quant, mgl_buf_type *r) {
 	if (symb_quant <= 0 || symb_quant > 6) {
 		MGL_SetErr(&mgl_err_var, MGL_ERR_SYMB_QUANT_OOR);
 		return;
@@ -1029,7 +1098,7 @@ void MGL_PrintInt16_R(int16_t num, uint8_t symb_quant, text_struct *r) {
  * @param[in] y - axis Y (from up to down)
  * @param[out] PrintFuncPtr print string function pointer (to change fonts)
  */
-void MGL_PrintUint16_R(uint16_t num, uint8_t symb_quant, text_struct *r) {
+void MGL_PrintUint16_R(uint16_t num, uint8_t symb_quant, mgl_buf_type *r) {
 	if (symb_quant == 0 || symb_quant > 5) {
 		MGL_SetErr(&mgl_err_var, MGL_ERR_SYMB_QUANT_OOR);
 		return;
@@ -1087,8 +1156,8 @@ void MGL_PrintUint16_R(uint16_t num, uint8_t symb_quant, text_struct *r) {
  * @param[in] y axis Y (from up to down)
  * @param[out] PrintFuncPtr chose PrintStr function (Exmpl:FONT_5x8_FP)
  */
-void MGL_PrintFloatTiny_R(uint16_t fake_f, uint8_t symb_quant, uint8_t symb_aft_comma, text_struct *r) {
-	if (symb_quant < 2 || symb_quant > 6 || symb_aft_comma > 4 || (symb_quant - symb_aft_comma - 1) < 1) {
+void MGL_PrintFloatTiny_R(uint16_t fake_f, uint8_t symb_quant, uint8_t symb_aft_comma, mgl_buf_type *r) {
+	if (symb_quant < 2 || symb_quant > 6 || symb_aft_comma > 4 || (symb_quant - symb_aft_comma) < 1) {
 		MGL_SetErr(&mgl_err_var, MGL_ERR_SYMB_QUANT_OOR);
 		return;
 	}
@@ -1138,7 +1207,7 @@ void MGL_PrintFloatTiny_R(uint16_t fake_f, uint8_t symb_quant, uint8_t symb_aft_
  * @param[in] y axis Y (from up to down)
  * @param[out] PrintFuncPtr chose PrintStr function (Exmpl:FONT_5x8_FP)
  */
-void MGL_PrintFloatTiny_L(uint16_t fake_f, uint8_t symb_quant, uint8_t symb_aft_comma, text_struct *r) {
+void MGL_PrintFloatTiny_L(uint16_t fake_f, uint8_t symb_quant, uint8_t symb_aft_comma, mgl_buf_type *r) {
 	if (symb_quant < 3 || symb_quant > 6 || symb_aft_comma > 4 || (symb_quant - symb_aft_comma - 1) < 1) {
 		MGL_SetErr(&mgl_err_var, MGL_ERR_SYMB_QUANT_OOR);
 		return;
@@ -1194,7 +1263,7 @@ void MGL_PrintFloatTiny_L(uint16_t fake_f, uint8_t symb_quant, uint8_t symb_aft_
  * progress from down to up
  * @param[in] struct bar_gr pointer
  */
-void MGL_DrawBar(bar_gr *t) {
+void MGL_DrawBar(mgl_bar_gr_type *t) {
 	if (t->num == 0) {
 		MGL_SetErr(&mgl_err_var, MGL_ERR_EMPTY_PTR);
 		return;
@@ -1321,53 +1390,36 @@ void MGL_Reverse(char s[]) {
 
 ////////////////////////////////////////////////////////////////////////////////////////////
 /*
- * @brief service function to set error in value
- * @param[in/out] *err_var -> variable to hold errors
- * @param[in] err_code -> error code , shift
+ * @brief service function to print error variable
+ * can be redefined
  */
-////////////////////////////////////////////////////////////////////////////////////////////
-inline void MGL_SetErr(uint8_t *err_var, uint8_t err_code) {
-	*err_var |= 1 << err_code;
-}
-////////////////////////////////////////////////////////////////////////////////////////////
 
-////////////////////////////////////////////////////////////////////////////////////////////
-
-/*
- * @brief service function to change buffer color
- * @param[in] new_clr -> new color
- */
-////////////////////////////////////////////////////////////////////////////////////////////
-inline void MGL_SetBufClr(uint16_t new_clr) {
-	mgl_buf_clr = new_clr;
-}
-////////////////////////////////////////////////////////////////////////////////////////////
-
-////////////////////////////////////////////////////////////////////////////////////////////
-/*
- * @brief service function to change back ground color
- * @param[in] new_clr -> new color
- */
-////////////////////////////////////////////////////////////////////////////////////////////
-inline void MGL_SetBufBGClr(uint16_t new_clr) {
-	mgl_buf_bg_clr = new_clr;
-}
-////////////////////////////////////////////////////////////////////////////////////////////
-
-////////////////////////////////////////////////////////////////////////////////////////////
-/*
- * @brief service function to change back ground color
- * @param[in/out] *buf_clr -> pointer to variable to hold current color
- * @param[in] new_clr -> new color
- */
-////////////////////////////////////////////////////////////////////////////////////////////
 __weak void MGL_PrintErr(void) {
-	printf("Error code: %d\n\r", mgl_err_var);
+	printf("MGL Error code: %x\n\r", mgl_err_var);
 }
 ////////////////////////////////////////////////////////////////////////////////////////////
-
 ////////////////////////////////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////////////////
 //END
 
+///*
+// * @brief service function to change buffer color
+// * @param[in] new_clr -> new color
+// */
+//////////////////////////////////////////////////////////////////////////////////////////////
+//inline void MGL_SetBufClr(uint16_t new_clr) {
+//	mgl_buf_clr = new_clr;
+//}
+//////////////////////////////////////////////////////////////////////////////////////////////
+//
+//////////////////////////////////////////////////////////////////////////////////////////////
+///*
+// * @brief service function to change back ground color
+// * @param[in] new_clr -> new color
+// */
+//////////////////////////////////////////////////////////////////////////////////////////////
+//inline void MGL_SetBufBGClr(uint16_t new_clr) {
+//	mgl_buf_bg_clr = new_clr;
+//}
+//////////////////////////////////////////////////////////////////////////////////////////////
