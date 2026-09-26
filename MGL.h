@@ -120,28 +120,28 @@ extern "C" {
 // bar graph structure
 ////////////////////////////////////////////////////////
 typedef struct mgl_bar_gr_type {
-  uint16_t *num;         ///< pointer to a value
-  uint16_t num_max;      ///< top of a bar graph
-  uint8_t x;             ///< x axis
-  uint8_t y;             ///< y axis
-  uint8_t width;         ///< width in pixels
-  uint8_t length;        ///< length in pixels
-  uint16_t color;        ///< color of internal area
-  uint16_t bg_color;     ///< background color
-  uint16_t stroke_color; ///< stroke color
+    uint16_t *num;         ///< pointer to a value
+    uint16_t num_max;      ///< top of a bar graph
+    uint8_t x;             ///< x axis
+    uint8_t y;             ///< y axis
+    uint8_t width;         ///< width in pixels
+    uint8_t length;        ///< length in pixels
+    uint16_t color;        ///< color of internal area
+    uint16_t bg_color;     ///< background color
+    uint16_t stroke_color; ///< stroke color
 } mgl_bar_gr_type;
 
 // text parameters structure
 ////////////////////////////////////////////////////////
 typedef struct mgl_buf_type mgl_buf_type;
 struct mgl_buf_type {
-  uint16_t clr;    ///< buffer color
-  uint16_t bg_clr; ///< buffer background color
-  uint8_t x;       ///< x axis
-  uint8_t y;       ///< y axis
-  void (*PrintFuncPtr)(
-      const char *str,
-      mgl_buf_type *r); ///< function pointer for printing (fonts change)
+    uint16_t clr;    ///< buffer color
+    uint16_t bg_clr; ///< buffer background color
+    uint8_t x;       ///< x axis
+    uint8_t y;       ///< y axis
+    void (*PrintFuncPtr)(
+        const char *str,
+        mgl_buf_type *r); ///< function pointer for printing (fonts change)
 };
 extern mgl_buf_type mgl_t;
 
@@ -154,8 +154,8 @@ extern mgl_buf_type mgl_t;
  * @Param[out] r -> text parameters structure
  */
 static inline void MGL_SetClr(uint16_t clr, mgl_buf_type *r) {
-  if (r)
-    r->clr = clr;
+    if (r)
+        r->clr = clr;
 }
 
 ////////////////////////////////////////////////////////
@@ -165,8 +165,8 @@ static inline void MGL_SetClr(uint16_t clr, mgl_buf_type *r) {
  * @Param[out] r -> text parameters structure
  */
 static inline void MGL_SetBgClr(uint16_t bg_clr, mgl_buf_type *r) {
-  if (r)
-    r->bg_clr = bg_clr;
+    if (r)
+        r->bg_clr = bg_clr;
 }
 
 ////////////////////////////////////////////////////////
@@ -176,10 +176,10 @@ static inline void MGL_SetBgClr(uint16_t bg_clr, mgl_buf_type *r) {
  * @Param[out] r -> text parameters structure
  */
 static inline void MGL_SetCursor(uint8_t x, uint8_t y, mgl_buf_type *r) {
-  if (r) {
-    r->x = x;
-    r->y = y;
-  }
+    if (r) {
+        r->x = x;
+        r->y = y;
+    }
 }
 
 ////////////////////////////////////////////////////////
@@ -191,8 +191,8 @@ static inline void MGL_SetCursor(uint8_t x, uint8_t y, mgl_buf_type *r) {
 static inline void MGL_SetFont(void (*PrintFuncPtr)(const char *,
                                                     mgl_buf_type *),
                                mgl_buf_type *r) {
-  if (r && PrintFuncPtr)
-    r->PrintFuncPtr = PrintFuncPtr;
+    if (r && PrintFuncPtr)
+        r->PrintFuncPtr = PrintFuncPtr;
 }
 
 ////////////////////////////////////////////////////////
@@ -202,8 +202,8 @@ static inline void MGL_SetFont(void (*PrintFuncPtr)(const char *,
  * @Param[out] r -> text parameters structure
  */
 static inline void MGL_PrintStr(const char *str, mgl_buf_type *r) {
-  if (r && r->PrintFuncPtr)
-    r->PrintFuncPtr(str, r); // flush it to a display
+    if (r && r->PrintFuncPtr)
+        r->PrintFuncPtr(str, r); // flush it to a display
 }
 
 /*---------------------------------------------MACROS------------------------------------------------*/
@@ -212,24 +212,24 @@ static inline void MGL_PrintStr(const char *str, mgl_buf_type *r) {
 #define MGL_SET_CLR(color) (mgl_t.clr = (uint16_t)(color))
 #define MGL_SET_BG_CLR(color) (mgl_t.bg_clr = (uint16_t)(color))
 #define MGL_SET_CURSOR(x_axis, y_axis)                                         \
-  do {                                                                         \
-    mgl_t.x = (uint8_t)(x_axis);                                               \
-    mgl_t.y = (uint8_t)(y_axis);                                               \
-  } while (0)
+    do {                                                                       \
+        mgl_t.x = (uint8_t)(x_axis);                                           \
+        mgl_t.y = (uint8_t)(y_axis);                                           \
+    } while (0)
 #define MGL_SET_FONT(f_ptr) MGL_SetFont((f_ptr), &mgl_t)
 
 #define MGL_FILL_SCREEN(clr)                                                   \
-  MGL_FillRect(0, 0, MGL_SCR_WIDTH - 1, MGL_SCR_HEIGHT - 1, (clr))
+    MGL_FillRect(0, 0, MGL_SCR_WIDTH - 1, MGL_SCR_HEIGHT - 1, (clr))
 #define MGL_DRAW_H_LINE(x0, y, x1, clr) MGL_FillRect(x0, y, x1, y, clr)
 #define MGL_DRAW_V_LINE(x, y0, y1, clr) MGL_FillRect(x, y0, x, y1, clr)
 #define MGL_DRAW_H_Line_W(x, y, w, clr) MGL_FillRect(x, y, x + w - 1, y, clr)
 #define MGL_DRAW_V_Line_H(x, y, h, clr) MGL_FillRect(x, y, x, y + h - 1, clr)
 #define MGL_FILL_RECT_WH(x, y, w, h, clr)                                      \
-  MGL_FillRect(x, y, x + w - 1, y + h - 1, clr)
+    MGL_FillRect(x, y, x + w - 1, y + h - 1, clr)
 #define MGL_DRAW_RECT_WH(x, y, w, h, clr)                                      \
-  MGL_DrawRect(x, y, x + w - 1, y + h - 1, clr)
+    MGL_DrawRect(x, y, x + w - 1, y + h - 1, clr)
 #define MGL_DRAW_ROUND_RECT_WH(x, y, w, h, clr)                                \
-  MGL_DrawRoundRect(x, y, x + w - 1, y + h - 1, clr)
+    MGL_DrawRoundRect(x, y, x + w - 1, y + h - 1, clr)
 
 // #define MGL_DrawHLineW(x,y,w,clr) MGL_FillRect(x,y,x+w-1,y,clr)
 // #define MGL_DrawVLineH(x,y,h,clr) MGL_FillRect(x,y,x,y+h-1,clr)
@@ -240,7 +240,7 @@ static inline void MGL_PrintStr(const char *str, mgl_buf_type *r) {
 
 #define MGL_ROUND(x) ((x) >= 0 ? (uint8_t)((x) + 0.5) : (uint8_t)((x) - 0.5))
 #define MGL_RGB565(r, g, b)                                                    \
-  (((r & 0xF8) << 8) | ((g & 0xFC) << 3) | ((b & 0xF8) >> 3))
+    (((r & 0xF8) << 8) | ((g & 0xFC) << 3) | ((b & 0xF8) >> 3))
 
 /*---------------------------------------------FUNCTIONS------------------------------------------------*/
 
@@ -306,7 +306,7 @@ void MGL_Reverse(char s[]);
  * @param[in] err_code -> error code , shift
  */
 static inline void MGL_SetErr(uint16_t *err_var, uint8_t err_code) {
-  *err_var |= 1 << err_code;
+    *err_var |= 1 << err_code;
 }
 ////////////////////////////////////////////////////////////////////////////////////////////
 void MGL_PrintErr(void);
