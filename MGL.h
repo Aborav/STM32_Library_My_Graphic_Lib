@@ -2,23 +2,47 @@
 #define __MGL_H__
 
 /*
- NOT MINE, BUT MINE GRAPHIC LIB
- -library consistc of 5 or more libraries for Adruino, AVR, STM32
+ MY GRAPHIC LIBRARY
 
- WHY THIS LIB IS SO STRANGE:
+ FEATURES:
  -main purpose of the library is low flash usage
  -the library can be connected to different color displays by means of drivers
  -function pointers save flash
- -two implementation of circle: one eats 1000 kB
+ -two implementations of circle functions: one eats 1000 kB
+ -in PrintString functions for 12x16/17x24/23x32 pixels print comma by yourself
+ -12x16 font -> only letters and digits
+ -17x24 font -> only digits
+ -23x32 font -> only digits
+ -if you try to print  with fonts 12x15/17x24/23x32 an unsupport symbol you will
+    see spacing or garbage from memory
 
+ HOW TO USE:
+ -define driver functions: CS/DC/SetWindow/SendCmd/SendData
+ -choose screen resolution
+ -program flow
+ int main(){
+    MGL_DriverInit();
+    MGL_FillScreen(COLOR_BLACK);
+
+    //String
+    MGL_SET_FONT(FONT_5x7_FP);
+    MGL_SET_CLR(COLOR_WHITE);
+    MGL_SET_BG_CLR(COLOR_BLACK)
+    MGL_SET_CURSOR(0,0);
+    MGL_PRINT_STRING("Hello World!");
+
+    //Figures
+    MGL_DrawCircle(80, 60, 10, COLOR_RED);
+    MGL_DrawPixel(80, 60, COLOR_RED);
+    ...
+ }
 
  TO DO:
- -writing functions: add returning of last X occupied axis
- -change the bar graph way of working. Y instead of length
- -check fake float functions
  -make slider
+ -make button
  -add SanFrancisco analog (font)
  -finish graph function, for 1 value
+ -font 12x15/17x24/23x32 make unsupport symbol protection
  */
 
 // Includes
@@ -230,18 +254,10 @@ static inline void MGL_PrintStr(const char *str, mgl_buf_type *r) {
     MGL_DrawRect(x, y, x + w - 1, y + h - 1, clr)
 #define MGL_DRAW_ROUND_RECT_WH(x, y, w, h, clr)                                \
     MGL_DrawRoundRect(x, y, x + w - 1, y + h - 1, clr)
-
-// #define MGL_DrawHLineW(x,y,w,clr) MGL_FillRect(x,y,x+w-1,y,clr)
-// #define MGL_DrawVLineH(x,y,h,clr) MGL_FillRect(x,y,x,y+h-1,clr)
-// #define MGL_FillRectWH(x,y,w,h,clr) MGL_FillRect(x,y,x+w-1,y+h-1,clr)
-// #define MGL_DrawRectWH(x,y,w,h,clr) MGL_DrawRect(x,y,x+w-1,y+h-1,clr)
-// #define MGL_DrawRoundRectWH(x,y,w,h,clr)
-// MGL_DrawRoundRect(x,y,x+w-1,y+h-1,clr)
-
 #define MGL_ROUND(x) ((x) >= 0 ? (uint8_t)((x) + 0.5) : (uint8_t)((x) - 0.5))
 #define MGL_RGB565(r, g, b)                                                    \
     (((r & 0xF8) << 8) | ((g & 0xFC) << 3) | ((b & 0xF8) >> 3))
-
+#define MGL_PRINT_STRING(x) MGL_PrintStr((x), &mgl_t)
 /*---------------------------------------------FUNCTIONS------------------------------------------------*/
 
 // Figures
@@ -309,7 +325,7 @@ static inline void MGL_SetErr(uint16_t *err_var, uint8_t err_code) {
     *err_var |= 1 << err_code;
 }
 ////////////////////////////////////////////////////////////////////////////////////////////
-void MGL_PrintErr(void);
+uint16_t MGL_GetErr(void);
 
 #ifdef __cplusplus
 extern "C" {
@@ -330,3 +346,10 @@ extern "C" {
  #define MGL_GRAPH_NUM2_COLOR 0xFBEF
  /////////////////////////////////////////////////////////////////
  */
+
+// #define MGL_DrawHLineW(x,y,w,clr) MGL_FillRect(x,y,x+w-1,y,clr)
+// #define MGL_DrawVLineH(x,y,h,clr) MGL_FillRect(x,y,x,y+h-1,clr)
+// #define MGL_FillRectWH(x,y,w,h,clr) MGL_FillRect(x,y,x+w-1,y+h-1,clr)
+// #define MGL_DrawRectWH(x,y,w,h,clr) MGL_DrawRect(x,y,x+w-1,y+h-1,clr)
+// #define MGL_DrawRoundRectWH(x,y,w,h,clr)
+// MGL_DrawRoundRect(x,y,x+w-1,y+h-1,clr)
