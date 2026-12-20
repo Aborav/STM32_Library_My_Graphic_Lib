@@ -43,6 +43,29 @@
  -add SanFrancisco analog (font)
  -finish graph function, for 1 value
  -font 12x15/17x24/23x32 make unsupport symbol protection
+ # MGL
+- Проверить 
+```c
+if (r == NULL) {
+    MGL_SetErr(&mgl_err_var, MGL_ERR_NULL_PTR);
+    return;
+}
+if (r->PrintFuncPtr == NULL) {
+    MGL_SetErr(&mgl_err_var, MGL_ERR_FUNC_PTR_NULL);
+    return;
+}
+```
+- Проверить, чтоб объявленные массивы были обнулены в начале функций
+- Общая функция для PrintString
+- перевод строки после \
+- график доделать (два варианта, динамический и статический)
+- const везде где только можно, static const
+- разные имена структур и типов структур, одинаковые это плохо
+
+# MGL
+Remove itoa/reverse
+Printuit8 remove symb_quant from doxygen
+Remove ///< in comments
  */
 
 // Includes
